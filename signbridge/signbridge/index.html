@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SignBridge — ASL Translator</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600&display=swap');
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --ink: #0f0f0f;
+    --paper: #f5f2eb;
+    --accent: #e8401a;
+    --accent2: #1a6ee8;
+    --muted: #7a7570;
+    --card-bg: #ffffff;
+    --border: #d4cfc7;
+    --success: #1d9e75;
+    --mono: 'Space Mono', monospace;
+    --sans: 'DM Sans', sans-serif;
+  }
+
+  body {
+    font-family: var(--sans);
+    background: var(--paper);
+    color: var(--ink);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 1.25rem 2rem;
+    border-bottom: 1.5px solid var(--border);
+    background: var(--paper);
+  }
+
+  .logo { display: flex; align-items: center; gap: 10px; }
+  .logo-icon {
+    width: 36px; height: 36px;
+    background: var(--ink);
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+  }
+  .logo-text { font-family: var(--mono); font-size: 14px; font-weight: 700; letter-spacing: -0.5px; line-height: 1.2; }
+  .logo-sub { font-size: 10px; color: var(--muted); font-family: var(--mono); letter-spacing: 2px; text-transform: uppercase; }
+
+  .status-pill {
+    display: flex; align-items: center; gap: 6px;
+    padding: 6px 14px; border-radius: 100px;
+    border: 1px solid var(--border);
+    font-size: 12px; font-family: var(--mono); color: var(--muted);
+    background: var(--card-bg); transition: all 0.3s;
+  }
+  .status-pill .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); transition: background 0.3s; }
+  .status-pill.active { color: var(--success); border-color: var(--success); }
+  .status-pill.active .dot { background: var(--success); animation: pulse 1.5s infinite; }
+
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+  main {
+    display: grid;
+    grid-template-columns: 1fr 380px;
+    gap: 0;
+    flex: 1;
+    min-height: 0;
+  }
+
+  .cam-panel {
+    padding: 2rem;
+    border-right: 1.5px solid var(--border);
+    display: flex; flex-direction: column; gap: 1rem;
+  }
+
+  .cam-label { font-family: var(--mono); font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); margin-bottom: 0.25rem; }
+
+  .cam-wrapper {
+    position: relative; width: 100%; aspect-ratio: 4/3;
+    background: #111; border-radius: 12px; overflow: hidden;
+    border: 1.5px solid var(--border);
+  }
+
+  video, canvas {
+    position: absolute; top: 0; left: 0;
+    width: 100%; height: 100%;
+    object-fit: cover; transform: scaleX(-1);
+  }
+  #overlay { background: transparent; }
+
+  .cam-placeholder {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 1rem; color: #888;
+    font-family: var(--mono); font-size: 13px; text-align: center; padding: 2rem;
+  }
+  .hand-icon { font-size: 48px; opacity: 0.4; }
+
+  .start-btn {
+    padding: 12px 28px; background: var(--ink); color: var(--paper);
+    border: none; border-radius: 8px;
+    font-family: var(--mono); font-size: 13px; font-weight: 700;
+    cursor: pointer; letter-spacing: 0.5px; transition: all 0.2s;
+  }
+  .start-btn:hover { background: var(--accent); transform: translateY(-1px); }
+  .start-btn:active { transform: translateY(0); }
+
+  .confidence-bar { display: flex; align-items: center; gap: 12px; font-family: var(--mono); font-size: 11px; color: var(--muted); }
+  .bar-track { flex: 1; height: 4px; background: var(--border); border-radius: 2px; overflow: hidden; }
+  .bar-fill { height: 100%; background: var(--success); border-radius: 2px; transition: width 0.3s; width: 0%; }
+
+  .right-panel { display: flex; flex-direction: column; }
+
+  .detected-section { padding: 2rem; border-bottom: 1.5px solid var(--border); }
+
+  .big-letter {
+    font-family: var(--mono); font-size: 96px; font-weight: 700;
+    line-height: 1; color: var(--ink); letter-spacing: -4px;
+    min-height: 100px; display: flex; align-items: center;
+    transition: all 0.2s;
+  }
+  .big-letter.flash { color: var(--accent); }
+
+  .letter-meta { display: flex; align-items: center; justify-content: space-between; margin-top: 0.5rem; }
+  .letter-name { font-family: var(--mono); font-size: 11px; color: var(--muted); letter-spacing: 2px; text-transform: uppercase; }
+  .letter-conf { font-family: var(--mono); font-size: 11px; color: var(--success); }
+
+  .word-section { padding: 1.5rem 2rem; border-bottom: 1.5px solid var(--border); flex: 1; }
+
+  .word-display {
+    font-family: var(--mono); font-size: 28px; font-weight: 700;
+    letter-spacing: -1px; min-height: 40px;
+    word-break: break-all; line-height: 1.3; color: var(--ink);
+  }
+  .word-display .cursor {
+    display: inline-block; width: 3px; height: 28px;
+    background: var(--accent); margin-left: 2px;
+    vertical-align: middle; animation: blink 1s step-end infinite;
+  }
+  @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+
+  .sentence-area {
+    margin-top: 1rem; padding: 1rem;
+    background: var(--paper); border-radius: 8px;
+    border: 1px solid var(--border);
+    font-size: 15px; color: var(--ink);
+    line-height: 1.7; min-height: 80px;
+    font-family: var(--sans);
+  }
+
+  .word-actions { display: flex; gap: 8px; margin-top: 1rem; }
+
+  .act-btn {
+    padding: 7px 14px; border: 1px solid var(--border);
+    border-radius: 6px; background: var(--card-bg);
+    color: var(--ink); font-family: var(--mono); font-size: 11px;
+    cursor: pointer; transition: all 0.15s;
+  }
+  .act-btn:hover { background: var(--ink); color: var(--paper); }
+  .act-btn.danger:hover { background: var(--accent); border-color: var(--accent); color: white; }
+
+  .asl-grid-section { padding: 1.5rem 2rem; }
+  .asl-grid { display: grid; grid-template-columns: repeat(9, 1fr); gap: 4px; }
+
+  .asl-cell {
+    aspect-ratio: 1; border-radius: 5px;
+    border: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--mono); font-size: 11px; font-weight: 700;
+    cursor: default; transition: all 0.15s;
+    background: var(--card-bg); color: var(--muted);
+  }
+  .asl-cell.highlight {
+    background: var(--ink); color: var(--paper);
+    border-color: var(--ink); transform: scale(1.15);
+  }
+
+  .history-strip { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 0.75rem; }
+  .hist-chip {
+    padding: 4px 10px; background: var(--paper);
+    border: 1px solid var(--border); border-radius: 100px;
+    font-family: var(--mono); font-size: 11px; color: var(--muted);
+  }
+  .hist-chip.recent { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+
+  footer {
+    padding: 1rem 2rem; border-top: 1.5px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 12px; color: var(--muted); font-family: var(--mono);
+    background: var(--paper);
+  }
+
+  .mode-toggle { display: flex; gap: 8px; }
+  .mode-btn {
+    padding: 5px 12px; border: 1px solid var(--border);
+    border-radius: 4px; font-size: 11px; font-family: var(--mono);
+    cursor: pointer; background: transparent; color: var(--muted); transition: all 0.15s;
+  }
+  .mode-btn.active { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+
+  .tip-line { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); margin-top: 0.5rem; }
+
+  .loading-overlay {
+    position: absolute; inset: 0;
+    background: rgba(0,0,0,0.8);
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 1rem; color: white;
+    font-family: var(--mono); font-size: 13px; border-radius: 12px;
+  }
+
+  .spinner {
+    width: 32px; height: 32px;
+    border: 2px solid rgba(255,255,255,0.2);
+    border-top-color: white; border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  #landmarks-info { font-family: var(--mono); font-size: 10px; color: var(--muted); letter-spacing: 1px; margin-top: 0.5rem; }
+
+  @media (max-width: 720px) {
+    main { grid-template-columns: 1fr; }
+    .right-panel { border-top: 1.5px solid var(--border); }
+    .big-letter { font-size: 64px; }
+    header { padding: 1rem; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">🤟</div>
+    <div>
+      <div class="logo-text">SignBridge</div>
+      <div class="logo-sub">ASL Translator · Browser ML</div>
+    </div>
+  </div>
+  <div class="status-pill" id="statusPill">
+    <div class="dot"></div>
+    <span id="statusText">offline</span>
+  </div>
+</header>
+
+<main>
+  <div class="cam-panel">
+    <div class="cam-label">Live Camera Feed</div>
+    <div class="cam-wrapper" id="camWrapper">
+      <video id="video" autoplay playsinline muted></video>
+      <canvas id="overlay"></canvas>
+      <div class="cam-placeholder" id="placeholder">
+        <div class="hand-icon">✋</div>
+        <div>Position your hand in frame<br>to begin translating ASL</div>
+        <button class="start-btn" id="startBtn" onclick="startCamera()">Enable Camera</button>
+      </div>
+      <div class="loading-overlay" id="loadingOverlay" style="display:none">
+        <div class="spinner"></div>
+        <span id="loadingMsg">Loading HandPose model...</span>
+      </div>
+    </div>
+
+    <div class="confidence-bar">
+      <span>CONFIDENCE</span>
+      <div class="bar-track"><div class="bar-fill" id="confBar"></div></div>
+      <span id="confVal">0%</span>
+    </div>
+
+    <div id="landmarks-info">LANDMARKS: 0 / 21 detected</div>
+    <div class="tip-line">💡 Hold each sign steady for ~1.5s to register a letter</div>
+    <div class="tip-line">📖 TensorFlow.js HandPose — runs 100% in your browser, no data sent anywhere</div>
+  </div>
+
+  <div class="right-panel">
+    <div class="detected-section">
+      <div class="cam-label">Detected Sign</div>
+      <div class="big-letter" id="bigLetter">—</div>
+      <div class="letter-meta">
+        <span class="letter-name" id="letterName">waiting for hand...</span>
+        <span class="letter-conf" id="letterConf"></span>
+      </div>
+    </div>
+
+    <div class="word-section">
+      <div class="cam-label">Translated Text</div>
+      <div class="word-display" id="wordDisplay"><span class="cursor"></span></div>
+      <div class="sentence-area" id="sentenceArea">Your translated sentence will appear here...</div>
+      <div class="word-actions">
+        <button class="act-btn" onclick="addSpace()">SPACE</button>
+        <button class="act-btn danger" onclick="deleteLast()">DELETE</button>
+        <button class="act-btn danger" onclick="clearAll()">CLEAR ALL</button>
+      </div>
+      <div class="history-strip" id="histStrip"></div>
+    </div>
+
+    <div class="asl-grid-section">
+      <div class="cam-label">ASL Alphabet</div>
+      <div class="asl-grid" id="aslGrid"></div>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <span>Powered by TensorFlow.js + MediaPipe HandPose</span>
+  <div class="mode-toggle">
+    <button class="mode-btn active" id="modeASL" onclick="setMode('ASL')">ASL</button>
+    <button class="mode-btn" id="modeNum" onclick="setMode('NUM')">1–9</button>
+  </div>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.10.0/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/hand-pose-detection@2.0.1/dist/hand-pose-detection.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
